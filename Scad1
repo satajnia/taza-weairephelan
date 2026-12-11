@@ -1,0 +1,229 @@
+// =========================================================================
+// TAZA WEAIRE-PHELAN V3 — EXPORTACIÓN MULTIMATERIAL (BAMBU LAB AMS)
+// Cambia 'parte_a_exportar' (1, 2 o 3), pulsa F6 y exporta a .STL (F7)
+// =========================================================================
+
+parte_a_exportar = 1; // 1 = Vaso/Labio (Nailon) | 2 = Núcleo TPU | 3 = Exoesqueleto/Asa (PETG)
+
+// --- 1. Dimensiones principales (mm) ---
+r_int          = 36.0;   // Radio interior (72 mm diámetro)
+altura         = 98.0;   // Altura total de la taza
+grosor_piel    = 1.4;    // Vaso interior estanco y fondo
+grosor_barra   = 1.24;   // Diámetro de los ligamentos orgánicos
+faldon_ext_h   = 15.0;   // Altura de la banda lisa exterior para el labio (1.5 cm)
+grosor_faldon  = 1.5;    // Espesor de la piel exterior lisa
+
+// --- 2. Parámetros de la espuma Weaire-Phelan curva ---
+celdas_circ    = 20;     // Celdas periódicas alrededor del perímetro
+capas_rad      = 2;      // Capa 0 = Núcleo flexible TPU | Capa 1 = Exoesqueleto rígido
+celdas_alt     = 9;      // Pisos verticales de celdas
+espesor_red    = 11.4;   // Espesor radial total del núcleo celular
+
+// --- 3. Parámetros del asa ergonómica (3 dedos) ---
+asa_col_cen    = 1.0;    // Posición angular del asa
+asa_z_inf      = 1;      // Nivel inferior de anclaje
+asa_z_sup      = 7;      // Nivel superior de anclaje (bajo el faldón de 15 mm)
+asa_saliente   = 34.0;   // Proyección radial hacia fuera
+ancho_agarre   = 11.5;   // Ancho ergonómico estrecho en la zona de los dedos (mm)
+fondo_agarre   = 8.5;    // Profundidad radial del perfil del asa (mm)
+grosor_asa     = 1.60;   // Cordones principales del asa
+
+// --- Cálculos derivados con enclavamiento mecánico (+0.4 mm de penetración) ---
+r_base_red     = r_int + grosor_piel - 0.40;
+z_base_red     = grosor_piel - 0.30;
+z_top_red      = altura - 5.0;
+r_eje_ext      = r_base_red + espesor_red;
+r_ext_acabado  = r_eje_ext + (grosor_barra / 2) + 0.55;
+
+function map_cyl(u, v, w) = 
+    let(
+        ang = u * 360,
+        r = r_base_red + v * espesor_red,
+        z = z_base_red + w * (z_top_red - z_base_red)
+    )
+    [r * cos(ang), r * sin(ang), z];
+
+module barra(p1, p2, d = grosor_barra) {
+    hull() {
+        translate(p1) sphere(d = d, $fn = 10);
+        translate(p2) sphere(d = d, $fn = 10);
+    }
+}
+
+module celda_wp_curva(i, j, k) {
+    u0 = i / celdas_circ; du = 1 / celdas_circ;
+    v0 = j / capas_rad;   dv = 1 / capas_rad;
+    w0 = k / celdas_alt;  dw = 1 / celdas_alt;
+
+    function p_wp(lx, ly, lz) = map_cyl(u0 + lx * du, v0 + ly * dv, w0 + lz * dw);
+
+    a = 0.25; b = 0.14;
+    
+    v_000 = p_wp(0.5 - a, 0.5 - a, 0.5 - a); v_100 = p_wp(0.5 + a, 0.5 - a, 0.5 - a);
+    v_010 = p_wp(0.5 - a, 0.5 + a, 0.5 - a); v_110 = p_wp(0.5 + a, 0.5 + a, 0.5 - a);
+    v_001 = p_wp(0.5 - a, 0.5 - a, 0.5 + a); v_101 = p_wp(0.5 + a, 0.5 - a, 0.5 + a);
+    v_011 = p_wp(0.5 - a, 0.5 + a, 0.5 + a); v_111 = p_wp(0.5 + a, 0.5 + a, 0.5 + a);
+
+    px0_a = p_wp(0.0, 0.5 - b, 0.5); px0_b = p_wp(0.0, 0.5 + b, 0.5);
+    px1_a = p_wp(1.0, 0.5 - b, 0.5); px1_b = p_wp(1.0, 0.5 + b, 0.5);
+    py0_a = p_wp(0.5, 0.0, 0.5 - b); py0_b = p_wp(0.5, 0.0, 0.5 + b);
+    py1_a = p_wp(0.5, 1.0, 0.5 - b); py1_b = p_wp(0.5, 1.0, 0.5 + b);
+    pz0_a = p_wp(0.5 - b, 0.5, 0.0); pz0_b = p_wp(0.5 + b, 0.5, 0.0);
+    pz1_a = p_wp(0.5 - b, 0.5, 1.0); pz1_b = p_wp(0.5 + b, 0.5, 1.0);
+
+    e_000 = p_wp(b, b, b); e_100 = p_wp(1-b, b, b);
+    e_010 = p_wp(b, 1-b, b); e_110 = p_wp(1-b, 1-b, b);
+    e_001 = p_wp(b, b, 1-b); e_101 = p_wp(1-b, b, 1-b);
+    e_011 = p_wp(b, 1-b, 1-b); e_111 = p_wp(1-b, 1-b, 1-b);
+
+    barra(px0_a, px0_b); barra(px1_a, px1_b);
+    barra(py0_a, py0_b); barra(py1_a, py1_b);
+    barra(pz0_a, pz0_b); barra(pz1_a, pz1_b);
+
+    barra(px0_a, v_000); barra(px0_a, v_001); barra(px0_b, v_010); barra(px0_b, v_011);
+    barra(px1_a, v_100); barra(px1_a, v_101); barra(px1_b, v_110); barra(px1_b, v_111);
+
+    barra(py0_a, v_000); barra(py0_a, v_100); barra(py0_b, v_001); barra(py0_b, v_101);
+    barra(py1_a, v_010); barra(py1_a, v_110); barra(py1_b, v_011); barra(py1_b, v_111);
+
+    barra(pz0_a, v_000); barra(pz0_a, v_010); barra(pz0_b, v_100); barra(pz0_b, v_110);
+    barra(pz1_a, v_001); barra(pz1_a, v_011); barra(pz1_b, v_101); barra(pz1_b, v_111);
+
+    barra(v_000, e_000); barra(v_100, e_100); barra(v_010, e_010); barra(v_110, e_110);
+    barra(v_001, e_001); barra(v_101, e_101); barra(v_011, e_011); barra(v_111, e_111);
+
+    barra(e_000, p_wp(0, 0, 0)); barra(e_100, p_wp(1, 0, 0));
+    barra(e_010, p_wp(0, 1, 0)); barra(e_110, p_wp(1, 1, 0));
+    barra(e_001, p_wp(0, 0, 1)); barra(e_101, p_wp(1, 0, 1));
+    barra(e_011, p_wp(0, 1, 1)); barra(e_111, p_wp(1, 1, 1));
+}
+
+// PARTE 1: Vaso interior + Base + Labio + Faldón exterior (Nailon PA12)
+module parte_1_vaso_y_labio() {
+    r_medio         = (r_int + r_ext_acabado) / 2;
+    ancho_labio     = r_ext_acabado - r_int;
+    z_inicio_faldon = altura - 2.4 - faldon_ext_h;
+    
+    union() {
+        // Vaso interior estanco
+        difference() {
+            cylinder(h = altura - 2.2, r = r_int + grosor_piel, $fn = 120);
+            translate([0, 0, grosor_piel])
+                cylinder(h = altura, r = r_int, $fn = 120);
+        }
+        // Tapa anular superior
+        translate([0, 0, z_top_red - 0.4])
+            difference() {
+                cylinder(h = (altura - 2.4) - (z_top_red - 0.4), r = r_ext_acabado, $fn = 120);
+                translate([0, 0, -0.5])
+                    cylinder(h = 6.0, r = r_int, $fn = 120);
+            }
+        // Aro redondeado labial
+        translate([0, 0, altura - 2.4])
+            rotate_extrude($fn = 120)
+                translate([r_medio, 0, 0])
+                    scale([ancho_labio / 4.8, 1.0])
+                        circle(r = 2.4, $fn = 40);
+        // Faldón exterior liso de 15 mm
+        translate([0, 0, z_inicio_faldon])
+            difference() {
+                cylinder(h = faldon_ext_h, r = r_ext_acabado, $fn = 120);
+                translate([0, 0, -0.5])
+                    cylinder(h = faldon_ext_h + 1.0, r = r_ext_acabado - grosor_faldon, $fn = 120);
+            }
+        // Chaflán inferior suave
+        translate([0, 0, z_inicio_faldon])
+            rotate_extrude($fn = 120)
+                translate([r_ext_acabado - (grosor_faldon / 2), 0, 0])
+                    circle(r = grosor_faldon / 2, $fn = 24);
+    }
+}
+
+// PARTE 2: Núcleo amortiguador interior (j = 0 -> TPU 95A / TPU para AMS)
+module parte_2_nucleo_flexible() {
+    for (i = [0 : celdas_circ - 1])
+        for (k = [0 : celdas_alt - 1])
+            celda_wp_curva(i, 0, k);
+}
+
+// PARTE 3: Exoesqueleto rígido (j = 1) + Asa ergonómica (PETG / PA-CF)
+module parte_3_exoesqueleto_y_asa() {
+    pasos = asa_z_sup - asa_z_inf;
+    ang_cen = (asa_col_cen / celdas_circ) * 360;
+    
+    function nodos_asa(s) =
+        let(
+            w = (asa_z_inf + s) / celdas_alt,
+            t = s / pasos,
+            perfil = pow(sin(t * 180), 0.42),
+            factor_ancho = 1.0 + 0.55 * pow(cos((t - 0.5) * 180), 4),
+            semi_ancho = (ancho_agarre * factor_ancho) / 2,
+            r_ext = r_ext_acabado + asa_saliente * perfil,
+            r_in  = r_ext_acabado + (asa_saliente - fondo_agarre) * pow(sin(t * 180), 0.52),
+            z = z_base_red + w * (z_top_red - z_base_red),
+            dx_ext = r_ext * cos(ang_cen),
+            dy_ext = r_ext * sin(ang_cen),
+            dx_in  = r_in  * cos(ang_cen),
+            dy_in  = r_in  * sin(ang_cen),
+            nx = -sin(ang_cen),
+            ny =  cos(ang_cen)
+        )
+        [
+            [dx_ext + nx * semi_ancho, dy_ext + ny * semi_ancho, z],
+            [dx_ext - nx * semi_ancho, dy_ext - ny * semi_ancho, z],
+            [dx_in,                    dy_in,                    z]
+        ];
+
+    union() {
+        // Capa exterior de espuma Weaire-Phelan
+        for (i = [0 : celdas_circ - 1])
+            for (k = [0 : celdas_alt - 1])
+                celda_wp_curva(i, 1, k);
+
+        // Asa ergonómica de 3 dedos con raíces profundas hasta la capa TPU
+        for (s = [0 : pasos]) {
+            curr = nodos_asa(s);
+            w_curr = (asa_z_inf + s) / celdas_alt;
+            
+            barra(curr[0], curr[1], grosor_asa);
+            barra(curr[0], curr[2], grosor_asa * 0.95);
+            barra(curr[1], curr[2], grosor_asa * 0.95);
+            
+            if (s <= 1 || s >= pasos - 1) {
+                u_izq = (asa_col_cen - 0.8) / celdas_circ;
+                u_der = (asa_col_cen + 0.8) / celdas_circ;
+                u_cen = asa_col_cen / celdas_circ;
+                
+                anc_ext_l = map_cyl(u_izq, 1.0,  w_curr);
+                anc_ext_r = map_cyl(u_der, 1.0,  w_curr);
+                anc_mid_c = map_cyl(u_cen, 0.5,  w_curr);
+                anc_in_c  = map_cyl(u_cen, 0.25, w_curr);
+                
+                barra(curr[0], anc_ext_l, grosor_asa);
+                barra(curr[1], anc_ext_r, grosor_asa);
+                barra(curr[2], anc_mid_c, grosor_asa);
+                barra(curr[2], anc_in_c,  grosor_barra * 1.15);
+                barra(curr[0], anc_mid_c, grosor_barra * 1.15);
+                barra(curr[1], anc_mid_c, grosor_barra * 1.15);
+            }
+            
+            if (s > 0) {
+                prev = nodos_asa(s - 1);
+                barra(prev[0], curr[0], grosor_asa);
+                barra(prev[1], curr[1], grosor_asa);
+                barra(prev[2], curr[2], grosor_asa);
+                barra(prev[0], curr[1], grosor_barra);
+                barra(prev[1], curr[0], grosor_barra);
+                barra(prev[0], curr[2], grosor_barra);
+                barra(prev[2], curr[0], grosor_barra);
+                barra(prev[1], curr[2], grosor_barra);
+                barra(prev[2], curr[1], grosor_barra);
+            }
+        }
+    }
+}
+
+// --- Selector de exportación ---
+if (parte_a_exportar == 1) parte_1_vaso_y_labio();
+if (parte_a_exportar == 2) parte_2_nucleo_flexible();
+if (parte_a_exportar == 3) parte_3_exoesqueleto_y_asa();
