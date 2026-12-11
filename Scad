@@ -1,0 +1,258 @@
+// =========================================================================
+// TAZA ESTRUCTURAL WEAIRE-PHELAN V3 — ESPUMA ORGÁNICA + LABIO LISO + ASA 3 DEDOS
+// Celdas de piritoedros (12 caras) y tetrakaidecaedros (14 caras) en cilindro
+// =========================================================================
+
+// --- 1. Dimensiones principales (mm) ---
+r_int          = 36.0;   // Radio interior (72 mm diámetro)
+altura         = 98.0;   // Altura total de la taza
+grosor_piel    = 1.4;    // Vaso interior estanco y fondo
+grosor_barra   = 1.24;   // Diámetro de los ligamentos orgánicos
+faldon_ext_h   = 15.0;   // Altura de la banda lisa exterior para el labio (1.5 cm)
+grosor_faldon  = 1.5;    // Espesor de la piel exterior lisa
+
+// --- 2. Parámetros de la espuma Weaire-Phelan curva ---
+celdas_circ    = 20;     // Celdas periódicas alrededor del perímetro
+capas_rad      = 2;      // 2 celdas cúbicas de 8 poliedros en el espesor radial
+celdas_alt     = 9;      // Pisos verticales de celdas
+espesor_red    = 11.4;   // Espesor radial total del núcleo celular
+
+// --- 3. Parámetros del asa ergonómica (3 dedos + sección estrecha) ---
+asa_col_cen    = 1.0;    // Posición angular del asa
+asa_z_inf      = 1;      // Nivel inferior de anclaje
+asa_z_sup      = 7;      // Nivel superior de anclaje (bajo el faldón de 15 mm)
+asa_saliente   = 34.0;   // Proyección radial hacia fuera
+ancho_agarre   = 11.5;   // Ancho ergonómico estrecho en la zona de los dedos (mm)
+fondo_agarre   = 8.5;    // Profundidad radial del perfil del asa (mm)
+grosor_asa     = 1.60;   // Cordones principales del asa
+
+// --- Cálculos derivados con holguras de seguridad ---
+r_base_red     = r_int + grosor_piel - 0.35;
+z_base_red     = grosor_piel;
+z_top_red      = altura - 5.2;
+r_eje_ext      = r_base_red + espesor_red;
+r_ext_acabado  = r_eje_ext + (grosor_barra / 2) + 0.55;
+
+// --- Mapeo cilíndrico conforme (u, v, w -> [x, y, z]) ---
+function map_cyl(u, v, w) = 
+    let(
+        ang = u * 360,
+        r = r_base_red + v * espesor_red,
+        z = z_base_red + w * (z_top_red - z_base_red)
+    )
+    [r * cos(ang), r * sin(ang), z];
+
+// --- Ligamento orgánico redondeado entre dos vértices ---
+module barra(p1, p2, d = grosor_barra) {
+    hull() {
+        translate(p1) sphere(d = d, $fn = 10);
+        translate(p2) sphere(d = d, $fn = 10);
+    }
+}
+
+// --- Celda unitaria de espuma Weaire-Phelan (esqueleto de Voronoi de 8 centros) ---
+// Centros base de los 2 piritoedros y 6 tetrakaidecaedros en [0,1]^3:
+// (0,0,0), (0.5,0.5,0.5) + pares ortogonales (0.5,0,0.25), (0.5,0,0.75), etc.
+module celda_wp_curva(i, j, k) {
+    u0 = i / celdas_circ; du = 1 / celdas_circ;
+    v0 = j / capas_rad;   dv = 1 / capas_rad;
+    w0 = k / celdas_alt;  dw = 1 / celdas_alt;
+
+    // Función local de mapeo dentro de la celda (lx, ly, lz en [0..1])
+    function p_wp(lx, ly, lz) = map_cyl(u0 + lx * du, v0 + ly * dv, w0 + lz * dw);
+
+    // Vértices de las caras pentagonales y hexagonales de Weaire-Phelan
+    // 1. Nodos del piritoedro central (alrededor de [0.5, 0.5, 0.5])
+    a = 0.25; b = 0.14; c = 0.36;
+    
+    // Octeto interior tetraédrico (ángulos de 109.47°)
+    v_000 = p_wp(0.5 - a, 0.5 - a, 0.5 - a);
+    v_100 = p_wp(0.5 + a, 0.5 - a, 0.5 - a);
+    v_010 = p_wp(0.5 - a, 0.5 + a, 0.5 - a);
+    v_110 = p_wp(0.5 + a, 0.5 + a, 0.5 - a);
+    v_001 = p_wp(0.5 - a, 0.5 - a, 0.5 + a);
+    v_101 = p_wp(0.5 + a, 0.5 - a, 0.5 + a);
+    v_011 = p_wp(0.5 - a, 0.5 + a, 0.5 + a);
+    v_111 = p_wp(0.5 + a, 0.5 + a, 0.5 + a);
+
+    // Pares de puentes pentagonales en las 6 caras de la celda
+    px0_a = p_wp(0.0, 0.5 - b, 0.5); px0_b = p_wp(0.0, 0.5 + b, 0.5);
+    px1_a = p_wp(1.0, 0.5 - b, 0.5); px1_b = p_wp(1.0, 0.5 + b, 0.5);
+
+    py0_a = p_wp(0.5, 0.0, 0.5 - b); py0_b = p_wp(0.5, 0.0, 0.5 + b);
+    py1_a = p_wp(0.5, 1.0, 0.5 - b); py1_b = p_wp(0.5, 1.0, 0.5 + b);
+
+    pz0_a = p_wp(0.5 - b, 0.5, 0.0); pz0_b = p_wp(0.5 + b, 0.5, 0.0);
+    pz1_a = p_wp(0.5 - b, 0.5, 1.0); pz1_b = p_wp(0.5 + b, 0.5, 1.0);
+
+    // Nodos de transición hacia los piritoedros de las esquinas [0,0,0]
+    e_000 = p_wp(b, b, b); e_100 = p_wp(1-b, b, b);
+    e_010 = p_wp(b, 1-b, b); e_110 = p_wp(1-b, 1-b, b);
+    e_001 = p_wp(b, b, 1-b); e_101 = p_wp(1-b, b, 1-b);
+    e_011 = p_wp(b, 1-b, 1-b); e_111 = p_wp(1-b, 1-b, 1-b);
+
+    // Aristas de los pentágonos irregulares (puentes de caras)
+    barra(px0_a, px0_b); barra(px1_a, px1_b);
+    barra(py0_a, py0_b); barra(py1_a, py1_b);
+    barra(pz0_a, pz0_b); barra(pz1_a, pz1_b);
+
+    // Conexiones de caras X a vértices internos
+    barra(px0_a, v_000); barra(px0_a, v_001);
+    barra(px0_b, v_010); barra(px0_b, v_011);
+    barra(px1_a, v_100); barra(px1_a, v_101);
+    barra(px1_b, v_110); barra(px1_b, v_111);
+
+    // Conexiones de caras Y a vértices internos
+    barra(py0_a, v_000); barra(py0_a, v_100);
+    barra(py0_b, v_001); barra(py0_b, v_101);
+    barra(py1_a, v_010); barra(py1_a, v_110);
+    barra(py1_b, v_011); barra(py1_b, v_111);
+
+    // Conexiones de caras Z a vértices internos
+    barra(pz0_a, v_000); barra(pz0_a, v_010);
+    barra(pz0_b, v_100); barra(pz0_b, v_110);
+    barra(pz1_a, v_001); barra(pz1_a, v_011);
+    barra(pz1_b, v_101); barra(pz1_b, v_111);
+
+    // Conexiones hacia los nodos de esquina (continuidad periódica 3D)
+    barra(v_000, e_000); barra(v_100, e_100);
+    barra(v_010, e_010); barra(v_110, e_110);
+    barra(v_001, e_001); barra(v_101, e_101);
+    barra(v_011, e_011); barra(v_111, e_111);
+
+    // Cierre de borde en el perímetro de la celda unitaria
+    barra(e_000, p_wp(0, 0, 0)); barra(e_100, p_wp(1, 0, 0));
+    barra(e_010, p_wp(0, 1, 0)); barra(e_110, p_wp(1, 1, 0));
+    barra(e_001, p_wp(0, 0, 1)); barra(e_101, p_wp(1, 0, 1));
+    barra(e_011, p_wp(0, 1, 1)); barra(e_111, p_wp(1, 1, 1));
+}
+
+// 1. Vaso interior estanco + base sólida
+module vaso_interior() {
+    difference() {
+        cylinder(h = altura - 2.2, r = r_int + grosor_piel, $fn = 120);
+        translate([0, 0, grosor_piel])
+            cylinder(h = altura, r = r_int, $fn = 120);
+    }
+}
+
+// 2. Núcleo completo de espuma Weaire-Phelan deformado en cilindro
+module nucleo_weaire_phelan() {
+    for (i = [0 : celdas_circ - 1])
+        for (j = [0 : capas_rad - 1])
+            for (k = [0 : celdas_alt - 1])
+                celda_wp_curva(i, j, k);
+}
+
+// 3. Labio superior redondeado + faldón exterior 100% liso (15 mm)
+module labio_y_faldon_exterior() {
+    r_medio         = (r_int + r_ext_acabado) / 2;
+    ancho_labio     = r_ext_acabado - r_int;
+    z_inicio_faldon = altura - 2.4 - faldon_ext_h;
+    
+    union() {
+        translate([0, 0, z_top_red - 0.4])
+            difference() {
+                cylinder(h = (altura - 2.4) - (z_top_red - 0.4), r = r_ext_acabado, $fn = 120);
+                translate([0, 0, -0.5])
+                    cylinder(h = 6.0, r = r_int, $fn = 120);
+            }
+            
+        translate([0, 0, altura - 2.4])
+            rotate_extrude($fn = 120)
+                translate([r_medio, 0, 0])
+                    scale([ancho_labio / 4.8, 1.0])
+                        circle(r = 2.4, $fn = 40);
+                        
+        translate([0, 0, z_inicio_faldon])
+            difference() {
+                cylinder(h = faldon_ext_h, r = r_ext_acabado, $fn = 120);
+                translate([0, 0, -0.5])
+                    cylinder(h = faldon_ext_h + 1.0, r = r_ext_acabado - grosor_faldon, $fn = 120);
+            }
+            
+        translate([0, 0, z_inicio_faldon])
+            rotate_extrude($fn = 120)
+                translate([r_ext_acabado - (grosor_faldon / 2), 0, 0])
+                    circle(r = grosor_faldon / 2, $fn = 24);
+    }
+}
+
+// 4. Asa espacial ergonómica (3 dedos + sección estrecha + anclaje profundo)
+module asa_ergonomica_3dedos() {
+    pasos = asa_z_sup - asa_z_inf;
+    ang_cen = (asa_col_cen / celdas_circ) * 360;
+    
+    function nodos_asa(s) =
+        let(
+            w = (asa_z_inf + s) / celdas_alt,
+            t = s / pasos,
+            perfil = pow(sin(t * 180), 0.42),
+            factor_ancho = 1.0 + 0.55 * pow(cos((t - 0.5) * 180), 4),
+            semi_ancho = (ancho_agarre * factor_ancho) / 2,
+            r_ext = r_ext_acabado + asa_saliente * perfil,
+            r_in  = r_ext_acabado + (asa_saliente - fondo_agarre) * pow(sin(t * 180), 0.52),
+            z = z_base_red + w * (z_top_red - z_base_red),
+            dx_ext = r_ext * cos(ang_cen),
+            dy_ext = r_ext * sin(ang_cen),
+            dx_in  = r_in  * cos(ang_cen),
+            dy_in  = r_in  * sin(ang_cen),
+            nx = -sin(ang_cen),
+            ny =  cos(ang_cen)
+        )
+        [
+            [dx_ext + nx * semi_ancho, dy_ext + ny * semi_ancho, z],
+            [dx_ext - nx * semi_ancho, dy_ext - ny * semi_ancho, z],
+            [dx_in,                    dy_in,                    z]
+        ];
+
+    for (s = [0 : pasos]) {
+        curr = nodos_asa(s);
+        w_curr = (asa_z_inf + s) / celdas_alt;
+        
+        barra(curr[0], curr[1], grosor_asa);
+        barra(curr[0], curr[2], grosor_asa * 0.95);
+        barra(curr[1], curr[2], grosor_asa * 0.95);
+        
+        if (s <= 1 || s >= pasos - 1) {
+            u_izq = (asa_col_cen - 0.8) / celdas_circ;
+            u_der = (asa_col_cen + 0.8) / celdas_circ;
+            u_cen = asa_col_cen / celdas_circ;
+            
+            anc_ext_l = map_cyl(u_izq, 1.0,  w_curr);
+            anc_ext_r = map_cyl(u_der, 1.0,  w_curr);
+            anc_mid_c = map_cyl(u_cen, 0.5,  w_curr);
+            anc_in_c  = map_cyl(u_cen, 0.25, w_curr);
+            
+            barra(curr[0], anc_ext_l, grosor_asa);
+            barra(curr[1], anc_ext_r, grosor_asa);
+            barra(curr[2], anc_mid_c, grosor_asa);
+            barra(curr[2], anc_in_c,  grosor_barra * 1.15);
+            barra(curr[0], anc_mid_c, grosor_barra * 1.15);
+            barra(curr[1], anc_mid_c, grosor_barra * 1.15);
+        }
+        
+        if (s > 0) {
+            prev = nodos_asa(s - 1);
+            
+            barra(prev[0], curr[0], grosor_asa);
+            barra(prev[1], curr[1], grosor_asa);
+            barra(prev[2], curr[2], grosor_asa);
+            
+            barra(prev[0], curr[1], grosor_barra);
+            barra(prev[1], curr[0], grosor_barra);
+            barra(prev[0], curr[2], grosor_barra);
+            barra(prev[2], curr[0], grosor_barra);
+            barra(prev[1], curr[2], grosor_barra);
+            barra(prev[2], curr[1], grosor_barra);
+        }
+    }
+}
+
+// --- Ensamblaje final ---
+union() {
+    vaso_interior();
+    nucleo_weaire_phelan();
+    labio_y_faldon_exterior();
+    asa_ergonomica_3dedos();
+}
