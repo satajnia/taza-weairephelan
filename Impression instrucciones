@@ -1,0 +1,38 @@
+Código OpenSCAD modularizado por materiales (taza_wp_v3_multimaterial.scad)
+​Cambia únicamente el valor de parte_a_exportar en la primera línea (1, 2 o 3) para generar cada archivo .stl por separado manteniendo exactamente las mismas coordenadas de origen [0, 0, 0]:
+​parte_a_exportar = 1; \rightarrow 01_vaso_labio_nailon.stl (Vaso interior estanco + base + labio redondeado + faldón de 15 mm \rightarrow Slot 1: Nailon PA12/PA6).
+​parte_a_exportar = 2; \rightarrow 02_espuma_interior_tpu.stl (Capa celular interna j = 0 de espuma Weaire-Phelan \rightarrow Slot 2: TPU 95A / TPU para AMS).
+​parte_a_exportar = 3; \rightarrow 03_exoesqueleto_asa_petg.stl (Capa celular externa j = 1 + asa ergonómica de 3 dedos \rightarrow Slot 3: PETG / PA-CF).
+Instrucciones de Impresión 3D Multimaterial (Bambu Lab + AMS)
+​Fecha de emisión: 11 de diciembre de 2026
+Modelo: Taza Estructural Weaire-Phelan V3 (Ø 72 × 98 mm)
+Sistema: Bambu Lab (X1C / P1S / A1 / H2D) con AMS de 4 ranuras y boquilla de 0,4 mm (acero endurecido)
+​Fase 1: Preparación previa y secado de filamentos
+​⚠️ WARNING: Humedad en Nailon y TPU
+Tanto el Nailon (PA12/PA6) como el TPU absorben humedad ambiental en pocas horas. Si se imprimen húmedos, generarán burbujas de vapor que debilitarán los ligamentos de 1,24 mm y provocarán fugas en el vaso interior. Sécalos antes de iniciar la impresión.
+​Secado obligatorio: Seca la bobina de Nailon (70–80 °C durante 8 h) y la de TPU (55–60 °C durante 6 h) antes de cargarlas en el AMS, y coloca bolsas de gel de sílice frescas dentro del AMS.
+​Asignación en el AMS:
+​Ranura 1: Nailon PA12 o PA6 (01_vaso_labio_nailon.stl).
+​Ranura 2: TPU para AMS o TPU 95A rígido (02_espuma_interior_tpu.stl).
+​Ranura 3: PETG o PA-CF (03_exoesqueleto_asa_petg.stl).
+​Ranura 4: Soporte Breakaway / PVA (solo si activas interfaz bajo el asa).
+​Fase 2: Configuración en Bambu Studio
+1
+Importar los 3 archivos STL como ensamblaje único
+2 min
+Selecciona a la vez 01_vaso_labio_nailon.stl, 02_espuma_interior_tpu.stl y 03_exoesqueleto_asa_petg.stl y arrástralos sobre la placa en Bambu Studio. Cuando aparezca el aviso "¿Cargar estos archivos como un solo objeto con múltiples partes?", pulsa Sí.
+Verification: La taza aparece ensamblada en una sola pieza sin desplazamientos entre el vaso interior, la espuma intermedia y el exoesqueleto.
+2
+Asignar filamentos y ajustar volúmenes de purga
+2 min
+En el panel izquierdo cambia de Global a Objetos, selecciona cada subpieza y asígnale su ranura del AMS (1, 2 y 3). Abre Volúmenes de purga (Flushing Volumes) y establece el multiplicador en 1.20 entre Nailon y PETG/TPU para evitar contaminación cruzada en la boquilla.
+Verification: En la vista previa de colores, el interior y el faldón superior se muestran en el color de la ranura 1, la capa media en la ranura 2 y el exterior/asa en la ranura 3.
+3
+Aplicar parámetros de resistencia y estanqueidad
+3 min
+Configura los siguientes parámetros de laminado:
+4
+Preparar la cama e iniciar la impresión
+1 min
+Usa una placa Textured PEI o Engineering Plate limpia con alcohol isopropílico y aplica una fina capa de pegamento en barra (PVP) para asegurar la adhesión del Nailon sin warping. Envía a imprimir y supervisa la primera capa.
+Verification: La primera capa de la base circular de Nailon queda lisa, sin levantamientos en los bordes y con unión limpia al primer anillo de espuma.
